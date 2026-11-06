@@ -1,24 +1,25 @@
-name: Deploy Website
+# This workflow is no longer needed - Cloudflare Pages deploys automatically
+# when you push to the master branch via GitHub integration.
+#
+# Your site deploys to: mehdi.cam (via Cloudflare Pages)
+# Pages subdomain: mehdi-website-98q.pages.dev
+#
+# If you need to add custom deployment steps in the future, you can use this file.
+
+name: Deployment Info
 
 on:
   push:
     branches:
-      - master 
+      - master
 
 jobs:
-  ftp-deploy:
-    name: FTP Deploy
+  info:
+    name: Deployment Info
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@v2
-
-    - name: Deploy to FTP Server
-      uses: SamKirkland/FTP-Deploy-Action@4.3.0
-      with:
-        server: ${{ secrets.FTP_SERVER }}
-        username: ${{ secrets.FTP_USERNAME }}
-        password: ${{ secrets.FTP_PASSWORD }}
-        local-dir: ./  # The directory to upload
-        server-dir: mehdi.cam/htdocs/  # FTP path
+    - name: Deployment Notification
+      run: |
+        echo "✅ Push detected to master branch"
+        echo "🚀 Cloudflare Pages will automatically deploy this to mehdi.cam"
+        echo "📊 Check deployment status at: https://dash.cloudflare.com/ac0d8592fef50717d05f34a02e02b348/pages/view/mehdi-website"
