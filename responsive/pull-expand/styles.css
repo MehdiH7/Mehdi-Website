@@ -52,8 +52,7 @@ body.is-dragging {
 }
 
 .kicker,
-h1,
-.lede {
+h1 {
     padding-left: 22px;
     padding-right: 22px;
 }
@@ -74,22 +73,13 @@ h1,
 .kicker a:hover { color: var(--text); }
 
 h1 {
-    margin: 14px 0 0;
+    margin: 14px 0 28px;
     max-width: 11ch;
     font-size: clamp(40px, 7vw, 64px);
     font-weight: 500;
     letter-spacing: -0.045em;
     line-height: 0.98;
 }
-
-.lede {
-    max-width: 46rem;
-    color: var(--muted);
-    font-size: 16.5px;
-    font-weight: 450;
-}
-
-.lede { margin: 18px 0 28px; }
 
 .player-slot {
     container-type: inline-size;
@@ -239,7 +229,15 @@ h1 {
 }
 
 @media (max-width: 767px) {
-    .page { padding-top: 28px; }
+    .page { padding-top: 22px; }
+
+    h1 {
+        max-width: none;
+        margin: 8px 0 14px;
+        font-size: clamp(22px, 6.2vw, 28px);
+        letter-spacing: -0.04em;
+        white-space: nowrap;
+    }
 
     .player {
         aspect-ratio: auto;

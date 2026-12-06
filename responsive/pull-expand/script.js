@@ -11,9 +11,8 @@ const probe = document.getElementById('dvh-probe');
 const gestureQuery = window.matchMedia('(max-width: 767px)');
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const OPEN_AT = 0.35;
-const FLICK = 0.55;
 const TAP = 8;
+const KEY_STEP = 0.08;
 const SNAP_MS = 480;
 const ease = cubicBezier(0.22, 1, 0.36, 1);
 
@@ -104,7 +103,7 @@ function onPointerDown(event) {
         startY: event.clientY,
         startProgress: progress,
         fromHandle: Boolean(event.target.closest('.drag-handle')),
-        samples: [{ y: event.clientY, t: performance.now() }]
+        y: event.clientY
     };
     player.classList.add('is-dragging');
     document.body.classList.add('is-dragging');
@@ -115,10 +114,7 @@ function onPointerDown(event) {
 
 function onPointerMove(event) {
     if (!session || event.pointerId !== session.id) return;
-    const now = performance.now();
-    session.samples.push({ y: event.clientY, t: now });
-    const cutoff = now - 90;
-    while (session.samples.length > 2 && session.samples[0].t < cutoff) session.samples.shift();
+    session.y = event.clientY;
     requestTick();
 }
 
@@ -126,36 +122,33 @@ function onPointerUp(event) {
     if (!session || event.pointerId !== session.id) return;
     applyDrag();
     const moved = Math.abs(event.clientY - session.startY);
-    const velocity = dragVelocity(session.samples);
     const fromHandle = session.fromHandle;
     endSession();
+    syncChrome();
 
     if (moved < TAP) {
-        if (fromHandle) snapTo(progress > 0.5 ? 0 : 1);
-        else if (!event.target.closest('.play-toggle')) togglePlay();
+        if (!fromHandle && !event.target.closest('.play-toggle')) togglePlay();
         return;
     }
 
     suppressClick = true;
     setTimeout(() => { suppressClick = false; }, 0);
-
-    let target = progress > OPEN_AT ? 1 : 0;
-    if (velocity > FLICK) target = 1;
-    if (velocity < -FLICK) target = 0;
-    snapTo(target);
 }
 
 function onHandleKey(event) {
     if (!gesture) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight' || event.key === 'End') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        snapTo(progress + KEY_STEP);
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        snapTo(progress - KEY_STEP);
+    } else if (event.key === 'End') {
         event.preventDefault();
         snapTo(1);
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.key === 'Home') {
+    } else if (event.key === 'Home') {
         event.preventDefault();
         snapTo(0);
-    } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        snapTo(progress > 0.5 ? 0 : 1);
     }
 }
 
@@ -172,9 +165,8 @@ function endSession() {
 
 function applyDrag() {
     if (!session) return;
-    const latest = session.samples[session.samples.length - 1];
     const range = measure().range;
-    const next = session.startProgress + (latest.y - session.startY) / range;
+    const next = session.startProgress + (session.y - session.startY) / range;
     paintProgress(clamp(next, 0, 1));
 }
 
@@ -185,7 +177,7 @@ function snapTo(target) {
     if (duration === 0 || Math.abs(target - progress) < 0.004) {
         anim = null;
         paintProgress(target);
-        if (target === 1) revealPlayer();
+        revealPlayer();
         return;
     }
     anim = { from: progress, to: target, start: performance.now(), duration };
@@ -200,7 +192,7 @@ function tickAnim(now) {
         const dest = anim.to;
         paintProgress(dest);
         anim = null;
-        if (dest === 1) revealPlayer();
+        revealPlayer();
     }
 }
 
@@ -217,7 +209,7 @@ function revealPlayer() {
 function paintProgress(next) {
     progress = clamp(next, 0, 1);
     player.style.setProperty('--expand-progress', progress.toFixed(4));
-    const lock = progress <= 0.92;
+    const lock = progress <= 0.12;
     player.classList.toggle('is-open', !lock);
     if (lock !== controlsLocked) {
         controlsLocked = lock;
@@ -226,9 +218,15 @@ function paintProgress(next) {
 }
 
 function syncChrome(value = progress) {
-    const open = value >= 0.5;
     handle.setAttribute('aria-valuenow', String(Math.round(value * 100)));
-    handle.setAttribute('aria-valuetext', open ? 'Portrait, 9:16' : 'Widescreen, 16:9');
+    handle.setAttribute('aria-valuetext', aspectLabel(value));
+}
+
+function aspectLabel(value) {
+    const { width, compact, expanded } = measure();
+    const height = compact + (expanded - compact) * clamp(value, 0, 1);
+    if (height < 1) return '16:9';
+    return `${(width / height).toFixed(2)}:1`;
 }
 
 function measure() {
@@ -366,15 +364,6 @@ function toggleFullscreen() {
     }
     if (player.requestFullscreen) player.requestFullscreen();
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
-}
-
-function dragVelocity(samples) {
-    if (samples.length < 2) return 0;
-    const first = samples[0];
-    const last = samples[samples.length - 1];
-    const dt = last.t - first.t;
-    if (dt <= 0) return 0;
-    return (last.y - first.y) / dt;
 }
 
 function clamp(value, min, max) {
