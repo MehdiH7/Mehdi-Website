@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Pull to expand</title>
+    <meta name="description" content="A 16:9 sports clip that pulls open toward portrait. The crop follows the point of interest.">
+    <meta name="theme-color" content="#0e0e0e">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+    <div id="dvh-probe" aria-hidden="true"></div>
+
+    <main class="page">
+        <p class="kicker"><a href="../../index.html">Archive</a> · Clip 152</p>
+        <h1>Pull the frame open.</h1>
+
+        <div class="player-slot">
+            <div class="player" id="player" style="--expand-progress: 0">
+                <video id="video" src="910d8d13-eed2-44fb-ac7b-82e062fd9363.mp4" controls playsinline loop muted autoplay preload="metadata"></video>
+
+                <button type="button" class="play-toggle" id="play-toggle" hidden aria-label="Play">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>
+                </button>
+
+                <div class="vertical-ui" id="vertical-ui" inert>
+                    <button type="button" id="mute-btn" aria-pressed="true" aria-label="Unmute">
+                        <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 9h3.2L12 5.2v13.6L7.2 15H4V9z"/>
+                            <path d="M16 9.5l5 5M21 9.5l-5 5"/>
+                        </svg>
+                        <svg class="icon-live" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 9h3.2L12 5.2v13.6L7.2 15H4V9z"/>
+                            <path d="M16 9.2a4.2 4.2 0 0 1 0 5.6M18.4 7a7 7 0 0 1 0 10"/>
+                        </svg>
+                    </button>
+                    <button type="button" id="full-btn" aria-label="Full screen">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div
+                    class="drag-handle"
+                    id="handle"
+                    role="slider"
+                    tabindex="0"
+                    aria-label="Video height. Drag to any shape between widescreen and portrait."
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0"
+                    aria-valuetext="Widescreen, 16:9"
+                    aria-orientation="vertical"
+                >
+                    <span class="handle-label">Drag</span>
+                    <span class="pill" aria-hidden="true"></span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="script.js?v=6"></script>
+</body>
+</html>
