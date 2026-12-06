@@ -40,19 +40,22 @@ gestureQuery.addEventListener('change', syncMode);
 motionQuery.addEventListener('change', () => {});
 window.addEventListener('resize', () => {
     geometry = null;
+    if (gesture) paintProgress(progress);
     requestTick();
 });
 if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', () => {
         geometry = null;
+        if (gesture) paintProgress(progress);
         requestTick();
     });
 }
 
 player.addEventListener('pointerdown', onPointerDown);
-player.addEventListener('pointermove', onPointerMove);
-player.addEventListener('pointerup', onPointerUp);
-player.addEventListener('pointercancel', onPointerUp);
+player.addEventListener('touchstart', onTouchStart, { passive: false });
+player.addEventListener('touchmove', onTouchMove, { passive: false });
+player.addEventListener('touchend', onTouchEnd, { passive: false });
+player.addEventListener('touchcancel', onTouchEnd, { passive: false });
 
 handle.addEventListener('keydown', onHandleKey);
 
@@ -91,46 +94,94 @@ syncPlay();
 video.play().catch(() => syncPlay());
 
 function onPointerDown(event) {
-    if (!gesture || event.button !== 0) return;
-    if (event.target.closest('.vertical-ui')) return;
-
-    const range = measure().range;
-    if (range < 24) return;
-
-    anim = null;
-    session = {
-        id: event.pointerId,
-        startY: event.clientY,
-        startProgress: progress,
-        fromHandle: Boolean(event.target.closest('.drag-handle')),
-        y: event.clientY
-    };
-    player.classList.add('is-dragging');
-    document.body.classList.add('is-dragging');
-    try { player.setPointerCapture(event.pointerId); } catch (_) { /* pointer already gone */ }
-    if (session.fromHandle) handle.focus({ preventScroll: true });
+    if (event.pointerType === 'touch' || event.button !== 0) return;
+    if (!beginDrag(event.clientY, event.target)) return;
+    session.pointerId = event.pointerId;
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     if (!event.target.closest('.play-toggle')) event.preventDefault();
 }
 
 function onPointerMove(event) {
-    if (!session || event.pointerId !== session.id) return;
-    session.y = event.clientY;
-    requestTick();
+    if (!session || event.pointerId !== session.pointerId) return;
+    moveDrag(event.clientY);
 }
 
 function onPointerUp(event) {
-    if (!session || event.pointerId !== session.id) return;
+    if (!session || event.pointerId !== session.pointerId) return;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
+    finishDrag(event.clientY, event.target);
+}
+
+function onTouchStart(event) {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (!beginDrag(touch.clientY, event.target)) return;
+    session.touch = true;
+    if (!event.target.closest('.play-toggle')) event.preventDefault();
+}
+
+function onTouchMove(event) {
+    if (!session || !session.touch) return;
+    const touch = event.touches[0];
+    if (!touch) return;
+    event.preventDefault();
+    moveDrag(touch.clientY);
+}
+
+function onTouchEnd(event) {
+    if (!session || !session.touch) return;
+    const touch = event.changedTouches[0];
+    finishDrag(touch ? touch.clientY : session.y, event.target, event);
+}
+
+function beginDrag(clientY, target) {
+    if (!gesture || target.closest('.vertical-ui')) return false;
+    if (measure().range < 24) return false;
+
+    anim = null;
+    session = {
+        startY: clientY,
+        startProgress: progress,
+        fromHandle: Boolean(target.closest('.drag-handle')),
+        y: clientY
+    };
+    player.classList.add('is-dragging');
+    document.body.classList.add('is-dragging');
+    if (session.fromHandle) handle.focus({ preventScroll: true });
+    return true;
+}
+
+function moveDrag(clientY) {
+    if (!session || !Number.isFinite(clientY)) return;
+    session.y = clientY;
     applyDrag();
-    const moved = Math.abs(event.clientY - session.startY);
+    updateFocal(performance.now());
+    applyFraming();
+}
+
+function finishDrag(clientY, target, event) {
+    if (!session) return;
+    if (Number.isFinite(clientY)) session.y = clientY;
+    applyDrag();
+    applyFraming();
+    const moved = Math.abs(session.y - session.startY);
     const fromHandle = session.fromHandle;
     endSession();
     syncChrome();
 
     if (moved < TAP) {
-        if (!fromHandle && !event.target.closest('.play-toggle')) togglePlay();
+        if (!fromHandle && !target.closest('.play-toggle')) {
+            if (event && event.cancelable) event.preventDefault();
+            togglePlay();
+        }
         return;
     }
 
+    if (event && event.cancelable) event.preventDefault();
     suppressClick = true;
     setTimeout(() => { suppressClick = false; }, 0);
 }
@@ -153,11 +204,9 @@ function onHandleKey(event) {
 }
 
 function endSession() {
-    if (session) {
-        try {
-            if (player.hasPointerCapture(session.id)) player.releasePointerCapture(session.id);
-        } catch (_) { /* pointer already gone */ }
-    }
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
     session = null;
     player.classList.remove('is-dragging');
     document.body.classList.remove('is-dragging');
@@ -207,8 +256,15 @@ function revealPlayer() {
 }
 
 function paintProgress(next) {
+    if (!Number.isFinite(next)) return;
     progress = clamp(next, 0, 1);
     player.style.setProperty('--expand-progress', progress.toFixed(4));
+    if (gesture) {
+        const { compact, expanded } = measure();
+        player.style.height = `${compact + (expanded - compact) * progress}px`;
+    } else {
+        player.style.height = '';
+    }
     const lock = progress <= 0.12;
     player.classList.toggle('is-open', !lock);
     if (lock !== controlsLocked) {
@@ -326,6 +382,7 @@ function syncMode() {
     geometry = null;
     if (gesture) {
         video.removeAttribute('controls');
+        paintProgress(progress);
     } else {
         endSession();
         anim = null;
